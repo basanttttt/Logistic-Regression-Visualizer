@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Logistic Regression Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Theme palettes scoped to #app (never :root) for crisp Light & Dark modes */
+    #app.theme-dark {
+      --ui-bg: #0b1020;
+      --ui-surface: #12192e;
+      --ui-surface-2: #192340;
+      --ui-border: #263358;
+      --ui-text: #eef2ff;
+      --ui-muted: #94a3b8;
+      --ui-grid: rgba(148, 163, 184, 0.12);
+      --ui-axis: rgba(203, 213, 225, 0.42);
+      --ui-primary: #6366f1;
+      --ui-primary-hover: #818cf8;
+      --ui-accent: #14b8a6;
+      --ui-class0: #f97316;
+      --ui-class1: #38bdf8;
+      --ui-curve: #a855f7;
+      --ui-linear: #facc15;
+      --ui-good: #22c55e;
+      --ui-bad: #ef4444;
+      --ui-band: rgba(99, 102, 241, 0.08);
+      --ui-zone0: rgba(249, 115, 22, 0.07);
+      --ui-zone1: rgba(56, 189, 248, 0.07);
+      --ui-tooltip-bg: rgba(15, 23, 42, 0.95);
+    }
+
+    #app.theme-light {
+      --ui-bg: #f4f6fb;
+      --ui-surface: #ffffff;
+      --ui-surface-2: #eef2f9;
+      --ui-border: #d8e0ef;
+      --ui-text: #0f172a;
+      --ui-muted: #52627a;
+      --ui-grid: rgba(15, 23, 42, 0.08);
+      --ui-axis: rgba(51, 65, 85, 0.45);
+      --ui-primary: #4f46e5;
+      --ui-primary-hover: #4338ca;
+      --ui-accent: #0d9488;
+      --ui-class0: #ea580c;
+      --ui-class1: #0284c7;
+      --ui-curve: #7c3aed;
+      --ui-linear: #d97706;
+      --ui-good: #16a34a;
+      --ui-bad: #dc2626;
+      --ui-band: rgba(79, 70, 229, 0.07);
+      --ui-zone0: rgba(234, 88, 12, 0.06);
+      --ui-zone1: rgba(2, 132, 199, 0.06);
+      --ui-tooltip-bg: rgba(255, 255, 255, 0.97);
+    }
+
+    #app {
+      background-color: var(--ui-bg);
+      color: var(--ui-text);
+      min-height: 100vh;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    .panel {
+      background-color: var(--ui-surface);
+      border: 1px solid var(--ui-border);
+      transition: background-color 0.22s ease, border-color 0.22s ease;
+    }
+
+    .subpanel {
+      background-color: var(--ui-surface-2);
+      border: 1px solid var(--ui-border);
+    }
+
+    input[type="range"] {
+      accent-color: var(--ui-primary);
+    }
+
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body class="m-0 p-0 antialiased">
+  <div id="app" class="theme-light p-4 md:p-6">
+    <div class="max-w-6xl mx-auto space-y-4">
+
+      <!-- Header -->
+      <header class="panel rounded-xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-bold text-white"
+                  style="background: linear-gradient(135deg, var(--ui-primary), var(--ui-curve));">σ</span>
+            <h1 class="text-base md:text-lg font-semibold tracking-tight">Logistic Regression Visualizer</h1>
+            <span id="stageBadge"
+                  class="text-xs font-medium px-2.5 py-0.5 rounded-full border"
+                  style="border-color: var(--ui-border); background-color: var(--ui-surface-2); color: var(--ui-linear);">
+              Step 1: Linear Line
+            </span>
+          </div>
+          <p class="text-xs" style="color: var(--ui-muted);">
+            Start with a linear line, apply the Sigmoid function to bound outputs between 0 and 1, then tune or train to reach best fit.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Dataset Selector -->
+          <div class="subpanel rounded-lg p-1 flex flex-wrap items-center gap-1" role="group" aria-label="Dataset selection">
+            <button data-dataset="all_positive"
+                    class="dataset-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">
+              All Positive (x &gt; 0)
+            </button>
+            <button data-dataset="class1_neg_class0_pos"
+                    class="dataset-btn px-2.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">
+              Class 1 Neg / Class 0 Pos
+            </button>
+          </div>
+
+          <!-- Light / Dark Mode Toggle -->
+          <button id="themeToggle"
+                  type="button"
+                  class="subpanel rounded-lg px-3 py-1.5 text-xs font-medium flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition"
+                  title="Switch Light / Dark Mode">
+            <span id="themeIcon" aria-hidden="true"></span>
+            <span id="themeLabel">Dark Mode</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Left: Plot + Formula Strip -->
+        <div class="lg:col-span-8 space-y-4">
+          <div class="panel rounded-xl p-4 space-y-3">
+            <!-- Plot Top Info Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-4">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background-color: var(--ui-class0);"></span>
+                  <span>Class 0 (y = 0)</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background-color: var(--ui-class1);"></span>
+                  <span>Class 1 (y = 1)</span>
+                </span>
+                <span id="curveLegend" class="inline-flex items-center gap-1.5">
+                  <span id="curveLegendSwatch" class="w-4 h-0.5 rounded-full" style="background-color: var(--ui-linear);"></span>
+                  <span id="curveLegendText">Linear Line (z = w·x + b)</span>
+                </span>
+              </div>
+              <span id="datasetSummary" class="font-mono text-xs" style="color: var(--ui-muted);"></span>
+            </div>
+
+            <!-- Main Canvas Container -->
+            <div class="relative w-full rounded-lg overflow-hidden border" style="border-color: var(--ui-border);">
+              <canvas id="mainCanvas" class="w-full h-[380px] md:h-[420px]"></canvas>
+              <div id="hoverTooltip"
+                   class="pointer-events-none hidden absolute z-10 rounded-lg px-3 py-2 text-xs shadow-lg border font-mono"
+                   style="background-color: var(--ui-tooltip-bg); border-color: var(--ui-border); color: var(--ui-text);">
+              </div>
+            </div>
+
+            <!-- Live Equation & Explanation Strip -->
+            <div class="subpanel rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-0.5">
+                <div class="text-xs font-medium" style="color: var(--ui-muted);">Active Model Equation</div>
+                <div id="equationText" class="font-mono text-sm font-semibold"></div>
+              </div>
+              <div class="text-right space-y-0.5">
+                <div class="text-xs font-medium" style="color: var(--ui-muted);">Decision Boundary (p = 0.5)</div>
+                <div id="boundaryText" class="font-mono text-sm font-semibold"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Educational Context Banner -->
+          <div id="insightBanner" class="panel rounded-xl px-4 py-3 text-xs leading-relaxed flex items-start gap-3">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-md shrink-0 font-bold text-white mt-0.5"
+                  style="background-color: var(--ui-primary);">i</span>
+            <div id="insightText" style="color: var(--ui-muted);"></div>
+          </div>
+        </div>
+
+        <!-- Right: Controls, Actions & Metrics -->
+        <div class="lg:col-span-4 space-y-4">
+
+          <!-- Parameters & Primary Actions -->
+          <div class="panel rounded-xl p-4 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold">Model Controls</h2>
+              <span id="trainStatusBadge"
+                    class="text-xs font-medium px-2 py-0.5 rounded-full"
+                    style="background-color: var(--ui-surface-2); color: var(--ui-muted);">
+                Manual Mode
+              </span>
+            </div>
+
+            <!-- Weight Slider -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="weightSlider" class="font-medium">Weight (<span class="font-mono">w</span>)</label>
+                <span id="weightVal" class="font-mono font-semibold tabular-nums">0.50</span>
+              </div>
+              <input id="weightSlider" type="range" min="-5" max="5" step="0.02" value="0.5" class="w-full cursor-pointer" />
+              <div class="flex justify-between text-xs" style="color: var(--ui-muted);">
+                <span>-5.0</span>
+                <span>Controls slope &amp; steepness</span>
+                <span>+5.0</span>
+              </div>
+            </div>
+
+            <!-- Bias Slider -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="biasSlider" class="font-medium">Bias (<span class="font-mono">b</span>)</label>
+                <span id="biasVal" class="font-mono font-semibold tabular-nums">0.00</span>
+              </div>
+              <input id="biasSlider" type="range" min="-25" max="25" step="0.05" value="0" class="w-full cursor-pointer" />
+              <div class="flex justify-between text-xs" style="color: var(--ui-muted);">
+                <span>-25</span>
+                <span>Shifts curve left / right</span>
+                <span>+25</span>
+              </div>
+            </div>
+
+            <!-- Primary Workflow Buttons -->
+            <div class="pt-1 space-y-2.5">
+              <button id="sigmoidBtn"
+                      type="button"
+                      class="w-full py-2.5 px-3 rounded-lg text-xs font-semibold text-white shadow-sm transition cursor-pointer flex items-center justify-center gap-2"
+                      style="background: linear-gradient(135deg, var(--ui-primary), var(--ui-curve));">
+                <span>Apply Sigmoid Function</span>
+                <span class="font-mono opacity-90">σ(z)</span>
+              </button>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button id="trainBtn"
+                        type="button"
+                        class="py-2.5 px-3 rounded-lg text-xs font-semibold text-white transition cursor-pointer flex items-center justify-center gap-1.5"
+                        style="background-color: var(--ui-accent);">
+                  <span id="trainBtnText">Start Training</span>
+                </button>
+                <button id="resetBtn"
+                        type="button"
+                        class="subpanel py-2.5 px-3 rounded-lg text-xs font-semibold transition cursor-pointer hover:opacity-85">
+                  Reset
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Metrics -->
+          <div class="panel rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold">Fit Metrics</h2>
+              <span id="epochText" class="font-mono text-xs tabular-nums" style="color: var(--ui-muted);">Epoch: 0</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="subpanel rounded-lg p-2.5">
+                <div id="lossLabel" class="text-xs" style="color: var(--ui-muted);">Linear MSE</div>
+                <div id="lossVal" class="font-mono text-base font-bold tabular-nums mt-0.5">—</div>
+              </div>
+              <div class="subpanel rounded-lg p-2.5">
+                <div class="text-xs" style="color: var(--ui-muted);">Accuracy</div>
+                <div id="accVal" class="font-mono text-base font-bold tabular-nums mt-0.5">—</div>
+              </div>
+            </div>
+
+            <!-- Output Range Indicator -->
+            <div class="subpanel rounded-lg p-2.5 flex items-center justify-between text-xs">
+              <span style="color: var(--ui-muted);">Output Range</span>
+              <span id="rangeVal" class="font-mono font-semibold">Unbounded (-∞, +∞)</span>
+            </div>
+
+            <!-- Fit Quality Indicator -->
+            <div class="subpanel rounded-lg p-2.5 flex items-center justify-between text-xs">
+              <span style="color: var(--ui-muted);">Fit Quality</span>
+              <span id="fitVerdict" class="font-medium"></span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ---------- Datasets ----------
+      const DATASETS = {
+        all_positive: {
+          name: "All Positive (x > 0)",
+          xMin: -1,
+          xMax: 11,
+          initW: 0.5,
+          initB: 0.0,
+          points: [
+            { x: 1.0, y: 0 }, { x: 1.5, y: 0 }, { x: 2.0, y: 0 }, { x: 2.5, y: 0 },
+            { x: 3.0, y: 0 }, { x: 3.5, y: 0 }, { x: 4.0, y: 0 },
+            { x: 6.0, y: 1 }, { x: 6.5, y: 1 }, { x: 7.0, y: 1 }, { x: 7.5, y: 1 },
+            { x: 8.0, y: 1 }, { x: 8.5, y: 1 }, { x: 9.0, y: 1 }
+          ],
+          note: "All x-values are positive (1 to 9). Notice that with b = 0 and w > 0, every point falls on the right of x = 0 and gets predicted as Class 1 — shifting Bias negative (b ≈ -5w) is essential to center the decision boundary at x = 5."
+        },
+        class1_neg_class0_pos: {
+          name: "Class 1 Neg / Class 0 Pos",
+          xMin: -10,
+          xMax: 10,
+          initW: 0.5,
+          initB: 0.0,
+          points: [
+            { x: -8.0, y: 1 }, { x: -6.5, y: 1 }, { x: -5.0, y: 1 }, { x: -3.5, y: 1 },
+            { x: -2.5, y: 1 }, { x: -1.5, y: 1 }, { x: -1.0, y: 1 },
+            { x: 1.0, y: 0 }, { x: 1.5, y: 0 }, { x: 2.5, y: 0 }, { x: 3.5, y: 0 },
+            { x: 5.0, y: 0 }, { x: 6.5, y: 0 }, { x: 8.0, y: 0 }
+          ],
+          note: "Class 1 has strictly negative x-values (-8 to -1) and Class 0 has strictly positive x-values (+1 to +8). Because Class 1 lies on the left, the model needs a negative Weight (w < 0) to flip the Sigmoid curve downward!"
+        }
+      };
+
+      // ---------- State ----------
+      const state = {
+        datasetKey: "all_positive",
+        w: DATASETS.all_positive.initW,
+        b: DATASETS.all_positive.initB,
+        isSigmoid: false,
+        morphT: 0,           // 0 = linear, 1 = sigmoid (animated)
+        morphAnimId: null,
+        isTraining: false,
+        converged: false,
+        trainAnimId: null,
+        epoch: 0,
+        // Adam optimizer state
+        mw: 0, vw: 0, mb: 0, vb: 0, t: 0,
+        hoveredPoint: null,
+        theme: "light"
+      };
+
+      // ---------- DOM Refs ----------
+      const appEl = document.getElementById("app");
+      const mainCanvas = document.getElementById("mainCanvas");
+      const hoverTooltip = document.getElementById("hoverTooltip");
+      const weightSlider = document.getElementById("weightSlider");
+      const biasSlider = document.getElementById("biasSlider");
+      const weightVal = document.getElementById("weightVal");
+      const biasVal = document.getElementById("biasVal");
+      const sigmoidBtn = document.getElementById("sigmoidBtn");
+      const trainBtn = document.getElementById("trainBtn");
+      const trainBtnText = document.getElementById("trainBtnText");
+      const resetBtn = document.getElementById("resetBtn");
+      const themeToggle = document.getElementById("themeToggle");
+      const themeIcon = document.getElementById("themeIcon");
+      const themeLabel = document.getElementById("themeLabel");
+      const stageBadge = document.getElementById("stageBadge");
+      const trainStatusBadge = document.getElementById("trainStatusBadge");
+      const equationText = document.getElementById("equationText");
+      const boundaryText = document.getElementById("boundaryText");
+      const datasetSummary = document.getElementById("datasetSummary");
+      const insightText = document.getElementById("insightText");
+      const curveLegendSwatch = document.getElementById("curveLegendSwatch");
+      const curveLegendText = document.getElementById("curveLegendText");
+      const lossLabel = document.getElementById("lossLabel");
+      const lossVal = document.getElementById("lossVal");
+      const accVal = document.getElementById("accVal");
+      const rangeVal = document.getElementById("rangeVal");
+      const epochText = document.getElementById("epochText");
+      const fitVerdict = document.getElementById("fitVerdict");
+      const datasetBtns = document.querySelectorAll(".dataset-btn");
+
+      // ---------- Math Helpers ----------
+      function sigmoid(z) {
+        const clamped = Math.max(-35, Math.min(35, z));
+        return 1 / (1 + Math.exp(-clamped));
+      }
+
+      function predictY(x) {
+        const z = state.w * x + state.b;
+        const s = sigmoid(z);
+        return (1 - state.morphT) * z + state.morphT * s;
+      }
+
+      function computeMetrics(points, w, b) {
+        let bce = 0;
+        let mse = 0;
+        let correctSig = 0;
+        let correctLin = 0;
+        for (const p of points) {
+          const z = w * p.x + b;
+          const yHat = sigmoid(z);
+          const eps = 1e-12;
+          bce += -(p.y * Math.log(Math.max(eps, yHat)) + (1 - p.y) * Math.log(Math.max(eps, 1 - yHat)));
+          mse += (z - p.y) * (z - p.y);
+          if ((yHat >= 0.5 ? 1 : 0) === p.y) correctSig++;
+          if ((z >= 0.5 ? 1 : 0) === p.y) correctLin++;
+        }
+        const n = points.length;
+        return {
+          bce: bce / n,
+          mse: mse / n,
+          accSig: (correctSig / n) * 100,
+          accLin: (correctLin / n) * 100,
+          correctSig,
+          correctLin,
+          total: n
+        };
+      }
+
+      function cssVar(name) {
+        return getComputedStyle(appEl).getPropertyValue(name).trim();
+      }
+
+      // ---------- Theme Management ----------
+      function applyTheme(theme) {
+        state.theme = theme;
+        appEl.classList.remove("theme-light", "theme-dark");
+        appEl.classList.add(theme === "light" ? "theme-light" : "theme-dark");
+        themeLabel.textContent = theme === "light" ? "Light Mode" : "Dark Mode";
+        themeIcon.innerHTML = theme === "light"
+          ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>`
+          : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+        drawAll();
+      }
+
+      // ---------- UI Sync ----------
+      function syncUI() {
+        const ds = DATASETS[state.datasetKey];
+
+        // Dataset buttons styling
+        datasetBtns.forEach(btn => {
+          const active = btn.dataset.dataset === state.datasetKey;
+          btn.style.backgroundColor = active ? cssVar("--ui-primary") : "transparent";
+          btn.style.color = active ? "#ffffff" : cssVar("--ui-muted");
+        });
+
+        // Sliders
+        weightSlider.value = state.w;
+        biasSlider.value = state.b;
+        weightVal.textContent = state.w.toFixed(2);
+        biasVal.textContent = state.b.toFixed(2);
+
+        // Mode & Buttons
+        if (state.isSigmoid) {
+          sigmoidBtn.innerHTML = `<span>Switch Back to Linear Line</span><span class="font-mono opacity-90">w·x + b</span>`;
+          sigmoidBtn.style.background = cssVar("--ui-surface-2");
+          sigmoidBtn.style.color = cssVar("--ui-text");
+          sigmoidBtn.style.border = `1px solid ${cssVar("--ui-border")}`;
+          curveLegendSwatch.style.backgroundColor = cssVar("--ui-curve");
+          curveLegendText.textContent = "Sigmoid Curve (ŷ = σ(w·x + b))";
+          rangeVal.textContent = "Bounded (0, 1)";
+          rangeVal.style.color = cssVar("--ui-good");
+        } else {
+          sigmoidBtn.innerHTML = `<span>Apply Sigmoid Function</span><span class="font-mono opacity-90">σ(z)</span>`;
+          sigmoidBtn.style.background = `linear-gradient(135deg, ${cssVar("--ui-primary")}, ${cssVar("--ui-curve")})`;
+          sigmoidBtn.style.color = "#ffffff";
+          sigmoidBtn.style.border = "none";
+          curveLegendSwatch.style.backgroundColor = cssVar("--ui-linear");
+          curveLegendText.textContent = "Linear Line (z = w·x + b)";
+          rangeVal.textContent = "Unbounded (-∞, +∞)";
+          rangeVal.style.color = cssVar("--ui-linear");
+        }
+
+        // Stage badge & status badge
+        if (state.isTraining) {
+          stageBadge.textContent = "Step 3: Training Sigmoid";
+          stageBadge.style.color = cssVar("--ui-accent");
+          trainStatusBadge.textContent = "Training...";
+          trainStatusBadge.style.color = cssVar("--ui-accent");
+          trainBtnText.textContent = "Pause Training";
+        } else if (state.converged && state.isSigmoid) {
+          stageBadge.textContent = "Step 3: Best Fit Reached";
+          stageBadge.style.color = cssVar("--ui-good");
+          trainStatusBadge.textContent = "Converged ✓";
+          trainStatusBadge.style.color = cssVar("--ui-good");
+          trainBtnText.textContent = "Start Training";
+        } else if (state.isSigmoid) {
+          stageBadge.textContent = "Step 2: Sigmoid Active";
+          stageBadge.style.color = cssVar("--ui-curve");
+          trainStatusBadge.textContent = "Manual Tuning";
+          trainStatusBadge.style.color = cssVar("--ui-muted");
+          trainBtnText.textContent = "Start Training";
+        } else {
+          stageBadge.textContent = "Step 1: Linear Line";
+          stageBadge.style.color = cssVar("--ui-linear");
+          trainStatusBadge.textContent = "Linear Mode";
+          trainStatusBadge.style.color = cssVar("--ui-muted");
+          trainBtnText.textContent = "Start Training";
+        }
+
+        // Equation & Decision Boundary
+        const sign = state.b >= 0 ? "+" : "-";
+        const absB = Math.abs(state.b).toFixed(2);
+        const wStr = state.w.toFixed(2);
+        if (state.isSigmoid) {
+          equationText.textContent = `ŷ = 1 / (1 + e^-(${wStr}x ${sign} ${absB}))`;
+        } else {
+          equationText.textContent = `z = ${wStr}x ${sign} ${absB}`;
+        }
+
+        if (Math.abs(state.w) < 0.01) {
+          boundaryText.textContent = "Undefined (w ≈ 0)";
+        } else {
+          const xb = state.isSigmoid ? (-state.b / state.w) : ((0.5 - state.b) / state.w);
+          boundaryText.textContent = `x = ${xb.toFixed(2)}`;
+        }
+
+        // Dataset summary & insight
+        const c0 = ds.points.filter(p => p.y === 0).length;
+        const c1 = ds.points.length - c0;
+        datasetSummary.textContent = `${ds.points.length} samples (${c0} Class 0, ${c1} Class 1)`;
+
+        if (!state.isSigmoid) {
+          insightText.innerHTML = `<strong style="color: var(--ui-text);">Why a straight line fails here:</strong> A linear equation <span class="font-mono">z = w·x + b</span> grows without limits past 0 and 1, making it unsuitable as a class probability. ${ds.note} Click <strong style="color: var(--ui-text);">Apply Sigmoid Function</strong> to squash outputs into <span class="font-mono">(0, 1)</span>.`;
+        } else if (state.converged) {
+          insightText.innerHTML = `<strong style="color: var(--ui-good);">Optimal parameters found!</strong> Training stopped at <span class="font-mono">w = ${state.w.toFixed(2)}</span>, <span class="font-mono">b = ${state.b.toFixed(2)}</span> with minimal Log Loss. ${ds.note}`;
+        } else {
+          insightText.innerHTML = `<strong style="color: var(--ui-text);">Sigmoid Mode active:</strong> Every output is now a probability between <span class="font-mono">0</span> and <span class="font-mono">1</span>. Try adjusting <span class="font-mono">w</span> and <span class="font-mono">b</span> manually to minimize Log Loss, or click <strong style="color: var(--ui-text);">Start Training</strong> to let Gradient Descent (Adam) find the best fit automatically. ${ds.note}`;
+        }
+
+        // Metrics
+        const m = computeMetrics(ds.points, state.w, state.b);
+        epochText.textContent = `Epoch: ${state.epoch}`;
+        if (state.isSigmoid) {
+          lossLabel.textContent = "Log Loss (BCE)";
+          lossVal.textContent = m.bce.toFixed(4);
+          accVal.textContent = `${m.accSig.toFixed(0)}% (${m.correctSig}/${m.total})`;
+          accVal.style.color = m.accSig === 100 ? cssVar("--ui-good") : cssVar("--ui-text");
+          if (m.accSig === 100 && m.bce < 0.12) {
+            fitVerdict.textContent = "Excellent Fit";
+            fitVerdict.style.color = cssVar("--ui-good");
+          } else if (m.accSig >= 85) {
+            fitVerdict.textContent = "Good — Can Improve";
+            fitVerdict.style.color = cssVar("--ui-accent");
+          } else {
+            fitVerdict.textContent = "Needs Tuning";
+            fitVerdict.style.color = cssVar("--ui-linear");
+          }
+        } else {
+          lossLabel.textContent = "Linear MSE";
+          lossVal.textContent = m.mse.toFixed(2);
+          accVal.textContent = `${m.accLin.toFixed(0)}% (${m.correctLin}/${m.total})`;
+          accVal.style.color = cssVar("--ui-text");
+          fitVerdict.textContent = "Linear (Unbounded)";
+          fitVerdict.style.color = cssVar("--ui-linear");
+        }
+      }
+
+      // ---------- Canvas Drawing ----------
+      function resizeCanvas(canvas) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width * dpr));
+        const h = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, width: rect.width, height: rect.height };
+      }
+
+      function getYBounds() {
+        const yMin = (1 - state.morphT) * -1.6 + state.morphT * -0.18;
+        const yMax = (1 - state.morphT) * 2.6 + state.morphT * 1.18;
+        return { yMin, yMax };
+      }
+
+      function drawMainPlot() {
+        const { ctx, width, height } = resizeCanvas(mainCanvas);
+        const ds = DATASETS[state.datasetKey];
+        const pad = { left: 48, right: 20, top: 20, bottom: 36 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const { xMin, xMax } = ds;
+        const { yMin, yMax } = getYBounds();
+
+        const toPxX = x => pad.left + ((x - xMin) / (xMax - xMin)) * plotW;
+        const toPxY = y => pad.top + ((yMax - y) / (yMax - yMin)) * plotH;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // Background
+        ctx.fillStyle = cssVar("--ui-surface");
+        ctx.fillRect(0, 0, width, height);
+
+        // Clip plot region
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(pad.left, pad.top, plotW, plotH);
+        ctx.clip();
+
+        // Probability [0, 1] band highlight
+        const y1Px = toPxY(1);
+        const y0Px = toPxY(0);
+        if (state.morphT < 0.99) {
+          ctx.fillStyle = cssVar("--ui-band");
+          ctx.fillRect(pad.left, y1Px, plotW, y0Px - y1Px);
+        }
+
+        // Decision boundary shading when Sigmoid is active
+        if (state.morphT > 0.15 && Math.abs(state.w) >= 0.01) {
+          const xb = -state.b / state.w;
+          const xbPx = toPxX(xb);
+          ctx.globalAlpha = state.morphT;
+          if (state.w > 0) {
+            ctx.fillStyle = cssVar("--ui-zone0");
+            ctx.fillRect(pad.left, pad.top, Math.max(0, Math.min(plotW, xbPx - pad.left)), plotH);
+            ctx.fillStyle = cssVar("--ui-zone1");
+            ctx.fillRect(Math.max(pad.left, xbPx), pad.top, Math.max(0, pad.left + plotW - Math.max(pad.left, xbPx)), plotH);
+          } else {
+            ctx.fillStyle = cssVar("--ui-zone1");
+            ctx.fillRect(pad.left, pad.top, Math.max(0, Math.min(plotW, xbPx - pad.left)), plotH);
+            ctx.fillStyle = cssVar("--ui-zone0");
+            ctx.fillRect(Math.max(pad.left, xbPx), pad.top, Math.max(0, pad.left + plotW - Math.max(pad.left, xbPx)), plotH);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // Grid lines (X)
+        ctx.strokeStyle = cssVar("--ui-grid");
+        ctx.lineWidth = 1;
+        const xStep = (xMax - xMin) > 14 ? 2 : 1;
+        for (let gx = Math.ceil(xMin); gx <= Math.floor(xMax); gx += xStep) {
+          const px = toPxX(gx);
+          ctx.beginPath();
+          ctx.moveTo(px, pad.top);
+          ctx.lineTo(px, pad.top + plotH);
+          ctx.stroke();
+        }
+
+        // Grid lines (Y)
+        const yTicks = state.morphT > 0.5 ? [0, 0.25, 0.5, 0.75, 1] : [-1, 0, 0.5, 1, 2];
+        for (const gy of yTicks) {
+          const py = toPxY(gy);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(pad.left + plotW, py);
+          ctx.stroke();
+        }
+
+        // x = 0 axis (vertical)
+        if (xMin <= 0 && xMax >= 0) {
+          const x0Px = toPxX(0);
+          ctx.strokeStyle = cssVar("--ui-axis");
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x0Px, pad.top);
+          ctx.lineTo(x0Px, pad.top + plotH);
+          ctx.stroke();
+        }
+
+        // y = 0 and y = 1 reference lines
+        ctx.strokeStyle = cssVar("--ui-axis");
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 4]);
+        [0, 1].forEach(yRef => {
+          const py = toPxY(yRef);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(pad.left + plotW, py);
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+
+        // Threshold y = 0.5 line & vertical decision boundary
+        if (state.morphT > 0.1) {
+          ctx.save();
+          ctx.globalAlpha = 0.75 * state.morphT;
+          ctx.strokeStyle = cssVar("--ui-muted");
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([6, 5]);
+          const py05 = toPxY(0.5);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py05);
+          ctx.lineTo(pad.left + plotW, py05);
+          ctx.stroke();
+
+          if (Math.abs(state.w) >= 0.01) {
+            const xb = -state.b / state.w;
+            if (xb >= xMin && xb <= xMax) {
+              const xbPx = toPxX(xb);
+              ctx.strokeStyle = cssVar("--ui-accent");
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(xbPx, pad.top);
+              ctx.lineTo(xbPx, pad.top + plotH);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+
+        // Residual / Error Stems
+        ds.points.forEach(p => {
+          const px = toPxX(p.x);
+          const pyTrue = toPxY(p.y);
+          const yPred = predictY(p.x);
+          const pyPred = toPxY(yPred);
+          const isCorrect = (yPred >= 0.5 ? 1 : 0) === p.y;
+          ctx.save();
+          ctx.strokeStyle = state.morphT > 0.5
+            ? (isCorrect ? cssVar("--ui-good") : cssVar("--ui-bad"))
+            : cssVar("--ui-muted");
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(px, pyTrue);
+          ctx.lineTo(px, pyPred);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Plot the Model Curve
+        const curveColor = state.morphT > 0.5 ? cssVar("--ui-curve") : cssVar("--ui-linear");
+        ctx.strokeStyle = curveColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        const steps = 220;
+        for (let i = 0; i <= steps; i++) {
+          const x = xMin + (i / steps) * (xMax - xMin);
+          const y = predictY(x);
+          const px = toPxX(x);
+          const py = toPxY(y);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Draw Data Points
+        ds.points.forEach(p => {
+          const px = toPxX(p.x);
+          const py = toPxY(p.y);
+          const yPred = predictY(p.x);
+          const isCorrect = (yPred >= 0.5 ? 1 : 0) === p.y;
+          const isHovered = state.hoveredPoint === p;
+
+          if (state.morphT > 0.5) {
+            ctx.beginPath();
+            ctx.arc(px, py, isHovered ? 10 : 8, 0, Math.PI * 2);
+            ctx.strokeStyle = isCorrect ? cssVar("--ui-good") : cssVar("--ui-bad");
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+
+          ctx.beginPath();
+          ctx.arc(px, py, isHovered ? 6.5 : 5.2, 0, Math.PI * 2);
+          ctx.fillStyle = p.y === 1 ? cssVar("--ui-class1") : cssVar("--ui-class0");
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = cssVar("--ui-surface");
+          ctx.stroke();
+        });
+
+        // Decision boundary badge inside plot
+        if (state.morphT > 0.6 && Math.abs(state.w) >= 0.01) {
+          const xb = -state.b / state.w;
+          if (xb >= xMin + 0.5 && xb <= xMax - 0.5) {
+            const xbPx = toPxX(xb);
+            const label = `Boundary x = ${xb.toFixed(2)}`;
+            ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+            const tw = ctx.measureText(label).width;
+            const bx = Math.min(pad.left + plotW - tw - 14, Math.max(pad.left + 6, xbPx - (tw + 10) / 2));
+            const by = pad.top + 8;
+            ctx.fillStyle = cssVar("--ui-surface-2");
+            ctx.strokeStyle = cssVar("--ui-accent");
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, tw + 12, 20, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = cssVar("--ui-accent");
+            ctx.fillText(label, bx + 6, by + 13.5);
+          }
+        }
+
+        ctx.restore();
+
+        // Outer Plot Border
+        ctx.strokeStyle = cssVar("--ui-border");
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pad.left, pad.top, plotW, plotH);
+
+        // Axis Tick Labels (X)
+        ctx.fillStyle = cssVar("--ui-muted");
+        ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (let gx = Math.ceil(xMin); gx <= Math.floor(xMax); gx += xStep) {
+          const px = toPxX(gx);
+          ctx.fillText(String(gx), px, pad.top + plotH + 8);
+        }
+        ctx.fillText("Feature x", pad.left + plotW / 2, pad.top + plotH + 22);
+
+        // Axis Tick Labels (Y)
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (const gy of yTicks) {
+          const py = toPxY(gy);
+          ctx.fillText(gy.toFixed(state.morphT > 0.5 ? 2 : 1).replace(/\.00$/, ".0"), pad.left - 8, py);
+        }
+      }
+
+      function drawAll() {
+        drawMainPlot();
+      }
+
+      // ---------- Animations & Training ----------
+      function animateMorph(targetT, onDone) {
+        if (state.morphAnimId) cancelAnimationFrame(state.morphAnimId);
+        const startT = state.morphT;
+        const duration = 450;
+        const startTime = performance.now();
+
+        function step(now) {
+          const elapsed = Math.min(1, (now - startTime) / duration);
+          const eased = elapsed < 0.5
+            ? 4 * elapsed * elapsed * elapsed
+            : 1 - Math.pow(-2 * elapsed + 2, 3) / 2;
+          state.morphT = startT + (targetT - startT) * eased;
+          drawMainPlot();
+          if (elapsed < 1) {
+            state.morphAnimId = requestAnimationFrame(step);
+          } else {
+            state.morphT = targetT;
+            state.morphAnimId = null;
+            drawMainPlot();
+            if (onDone) onDone();
+          }
+        }
+        state.morphAnimId = requestAnimationFrame(step);
+      }
+
+      function toggleSigmoid() {
+        stopTraining();
+        state.converged = false;
+        state.isSigmoid = !state.isSigmoid;
+        syncUI();
+        animateMorph(state.isSigmoid ? 1 : 0);
+      }
+
+      function resetOptimizer() {
+        state.mw = 0; state.vw = 0; state.mb = 0; state.vb = 0; state.t = 0;
+      }
+
+      function stopTraining() {
+        state.isTraining = false;
+        if (state.trainAnimId) {
+          cancelAnimationFrame(state.trainAnimId);
+          state.trainAnimId = null;
+        }
+      }
+
+      function trainStep() {
+        const ds = DATASETS[state.datasetKey];
+        const pts = ds.points;
+        const n = pts.length;
+        const lr = 0.14;
+        const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+        const lamW = 0.01;
+
+        let gw = 0;
+        let gb = 0;
+
+        for (const p of pts) {
+          const yHat = sigmoid(state.w * p.x + state.b);
+          const err = yHat - p.y;
+          gw += err * p.x;
+          gb += err;
+        }
+
+        gw = gw / n + lamW * state.w;
+        gb = gb / n;
+        const gnorm = Math.hypot(gw, gb);
+
+        state.t += 1;
+        state.epoch += 1;
+        state.mw = b1 * state.mw + (1 - b1) * gw;
+        state.vw = b2 * state.vw + (1 - b2) * gw * gw;
+        state.mb = b1 * state.mb + (1 - b1) * gb;
+        state.vb = b2 * state.vb + (1 - b2) * gb * gb;
+
+        const mwh = state.mw / (1 - Math.pow(b1, state.t));
+        const vwh = state.vw / (1 - Math.pow(b2, state.t));
+        const mbh = state.mb / (1 - Math.pow(b1, state.t));
+        const vbh = state.vb / (1 - Math.pow(b2, state.t));
+
+        state.w = Math.max(-5, Math.min(5, state.w - lr * mwh / (Math.sqrt(vwh) + eps)));
+        state.b = Math.max(-25, Math.min(25, state.b - lr * mbh / (Math.sqrt(vbh) + eps)));
+
+        return gnorm;
+      }
+
+      function runTrainingLoop() {
+        if (!state.isTraining) return;
+        const gnorm = trainStep();
+        syncUI();
+        drawAll();
+
+        if (gnorm < 0.005 || state.epoch >= 450) {
+          stopTraining();
+          state.converged = true;
+          syncUI();
+          drawAll();
+          return;
+        }
+        state.trainAnimId = requestAnimationFrame(runTrainingLoop);
+      }
+
+      function handleStartTraining() {
+        if (state.isTraining) {
+          stopTraining();
+          syncUI();
+          return;
+        }
+
+        if (state.converged) {
+          const ds = DATASETS[state.datasetKey];
+          state.w = ds.initW;
+          state.b = ds.initB;
+          state.epoch = 0;
+          resetOptimizer();
+          state.converged = false;
+        }
+
+        const begin = () => {
+          state.isTraining = true;
+          syncUI();
+          runTrainingLoop();
+        };
+
+        if (!state.isSigmoid) {
+          state.isSigmoid = true;
+          syncUI();
+          animateMorph(1, begin);
+        } else {
+          begin();
+        }
+      }
+
+      function resetAll(toLinear = false) {
+        stopTraining();
+        resetOptimizer();
+        const ds = DATASETS[state.datasetKey];
+        state.w = ds.initW;
+        state.b = ds.initB;
+        state.epoch = 0;
+        state.converged = false;
+        if (toLinear) {
+          state.isSigmoid = false;
+          state.morphT = 0;
+        }
+        syncUI();
+        drawAll();
+      }
+
+      function selectDataset(key) {
+        state.datasetKey = key;
+        resetAll(false);
+      }
+
+      // ---------- Events ----------
+      datasetBtns.forEach(btn => {
+        btn.addEventListener("click", () => selectDataset(btn.dataset.dataset));
+      });
+
+      weightSlider.addEventListener("input", () => {
+        stopTraining();
+        state.converged = false;
+        state.w = parseFloat(weightSlider.value);
+        syncUI();
+        drawAll();
+      });
+
+      biasSlider.addEventListener("input", () => {
+        stopTraining();
+        state.converged = false;
+        state.b = parseFloat(biasSlider.value);
+        syncUI();
+        drawAll();
+      });
+
+      sigmoidBtn.addEventListener("click", toggleSigmoid);
+      trainBtn.addEventListener("click", handleStartTraining);
+      resetBtn.addEventListener("click", () => resetAll(false));
+
+      themeToggle.addEventListener("click", () => {
+        applyTheme(state.theme === "dark" ? "light" : "dark");
+        syncUI();
+      });
+
+      mainCanvas.addEventListener("mousemove", (e) => {
+        const rect = mainCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const ds = DATASETS[state.datasetKey];
+        const pad = { left: 48, right: 20, top: 20, bottom: 36 };
+        const plotW = rect.width - pad.left - pad.right;
+        const plotH = rect.height - pad.top - pad.bottom;
+        const { yMin, yMax } = getYBounds();
+
+        let closest = null;
+        let minDist = 16;
+        for (const p of ds.points) {
+          const px = pad.left + ((p.x - ds.xMin) / (ds.xMax - ds.xMin)) * plotW;
+          const py = pad.top + ((yMax - p.y) / (yMax - yMin)) * plotH;
+          const d = Math.hypot(mx - px, my - py);
+          if (d < minDist) {
+            minDist = d;
+            closest = { p, px, py };
+          }
+        }
+
+        if (closest) {
+          state.hoveredPoint = closest.p;
+          const z = state.w * closest.p.x + state.b;
+          const prob = sigmoid(z);
+          hoverTooltip.classList.remove("hidden");
+          hoverTooltip.innerHTML = state.isSigmoid
+            ? `<div>x = ${closest.p.x.toFixed(1)}, y = ${closest.p.y}</div>
+               <div>z = ${z.toFixed(2)}</div>
+               <div>ŷ = σ(z) = ${prob.toFixed(3)}</div>
+               <div>Pred: Class ${prob >= 0.5 ? 1 : 0}</div>`
+            : `<div>x = ${closest.p.x.toFixed(1)}, y = ${closest.p.y}</div>
+               <div>z = w·x + b = ${z.toFixed(2)}</div>`;
+          const tx = Math.min(rect.width - 165, Math.max(8, closest.px + 12));
+          const ty = Math.max(8, closest.py - 56);
+          hoverTooltip.style.left = `${tx}px`;
+          hoverTooltip.style.top = `${ty}px`;
+          drawMainPlot();
+        } else if (state.hoveredPoint) {
+          state.hoveredPoint = null;
+          hoverTooltip.classList.add("hidden");
+          drawMainPlot();
+        }
+      });
+
+      mainCanvas.addEventListener("mouseleave", () => {
+        if (state.hoveredPoint) {
+          state.hoveredPoint = null;
+          hoverTooltip.classList.add("hidden");
+          drawMainPlot();
+        }
+      });
+
+      window.addEventListener("resize", drawAll);
+
+      // ---------- Init ----------
+      applyTheme(state.theme);
+      syncUI();
+      drawAll();
+    })();
+  </script>
+</body>
+</html>
