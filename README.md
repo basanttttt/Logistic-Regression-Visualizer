@@ -1,6 +1,6 @@
 # Logistic Regression Visualizer
 
-**Live Demo:** https://basanttttt.github.io/logistic-regression-visualizer/
+**Live Demo:** https://basanttttt.github.io/Logistic-Regression-Visualizer/
 
 An interactive, single-page visualization built to explain **Logistic Regression** step by step — starting from an unbounded linear equation and transitioning to a bounded Sigmoid probability curve with manual parameter tuning and automated training.
 
